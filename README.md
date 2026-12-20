@@ -19,7 +19,7 @@ The Ollama model sizes below are on-disk sizes, not estimates of runtime memory 
 
 ## Local setup
 
-Ollama is installed on Windows. Check the installed model inventory and Ollama version:
+Ollama (`0.40.24`, checked on 2026-12-20) is installed on Windows. Check the installed model inventory and Ollama version:
 
 ```powershell
 ollama --version
@@ -60,8 +60,13 @@ These are separate from the locally installed Ollama models:
 | **GitHub Copilot CLI** | Used to inspect the local inventory and help write this README. This CLI session uses Auto mode, which selects the underlying model dynamically; a specific model ID is not pinned here. |
 | **Claude Code** | Installed, version `2.1.353`. It is Anthropic's coding assistant; its active model can depend on session/configuration, and the model in use was not verified. |
 | **OpenCode** | Installed, version `1.19.6`. It supports configurable providers and models; the active provider/model was not verified. |
+| **Antigravity CLI (`agy`)** | Installed, version `1.6.1`. Used to re-check the local inventory and update this README. Active model in this session: **Gemini Helium (High)**. |
 
-These assistants are not counted as locally installed models. Their exact active model/provider configuration should not be inferred from the tool names or versions.
+These assistants are not counted as locally installed models. Except where noted above, their exact active model/provider configuration should not be inferred from the tool names or versions.
+
+### Previously used
+
+- **Hermes Agent** — previously used; not found on `PATH` or standard user directories on 2026-12-20. Its previous version and model configuration were not verified.
 
 ## Scope
 
