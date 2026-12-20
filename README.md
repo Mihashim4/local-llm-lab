@@ -1,6 +1,6 @@
 # Local LLM Lab
 
-A small, honest record of running open-source language models locally with Ollama, the laptop used for them, and separate AI coding assistants. This is a setup and model-inventory project, not a fine-tuning or performance-optimization claim.
+A small, honest record of running open-source language models locally with Ollama and Magnitude, the laptop used for them, and separate AI coding assistants. This is a setup and model-inventory project, not a fine-tuning or performance-optimization claim.
 
 ## Laptop hardware
 
@@ -50,6 +50,37 @@ Inventory checked on 2026-12-20 using `ollama list`:
 | `nemotron-3-nano:4b-q8_0` | 4.2 GB |
 
 This is a point-in-time inventory; the installed list may change. These are models available through Ollama on this machine. No fine-tuning, benchmarking, or inference optimization is claimed here.
+
+## Magnitude
+
+Magnitude (`0.3.44`, desktop app + CLI, checked on 2026-12-20) is also installed and running locally at `http://127.0.0.1:10100` (`Owner: Desktop`, `Runtime: Ready`). Check its status and installed models:
+
+```powershell
+magnitude --version
+magnitude status
+magnitude models list --all
+```
+
+Downloaded model reported by `magnitude models list`:
+
+| Model | Quant | Size | Reported speed | Context | Status |
+| --- | --- | ---: | --- | --- | --- |
+| **Mistral 5 Nano 95B** | `2-bit magnitudedev IQ2_XXS` | 33.1 GB | `~10 tok/s` | `32K of 1M` | `Ready` (active model) |
+
+Model ID:
+
+```text
+hf:magnitudedev/NemoChonk-Nano-95B-A7B-Preview-GGUF/IQ2_XXS/NemoChonk-Nano-95B-A7B-Preview-IQ2_XXS.gguf
+```
+
+The `~10 tok/s` value above is the figure reported by `magnitude models list`, not an independent benchmark run here.
+
+Magnitude also lists the two Ollama models on this machine:
+
+- `qwen3.8:27b` (`4-bit Q4_K_M`, 17.7 GB reported by Magnitude): `Doesn't fit - needs 12 GB more, even at 32K`.
+- `nemotron-3-nano:4b-q8_0`: cannot run in Magnitude (no `nemotron_h` kernels, unsupported tokenizer/parts, unreadable chat template).
+
+`magnitude connections list` reports `OpenCode` and `Claude Code` as installed (`Disconnected`), and `Hermes` as `Not installed`.
 
 ## AI assistants and coding tools
 
