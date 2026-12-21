@@ -1,6 +1,6 @@
 # Local LLM Lab
 
-A small, honest record of running open-source language models locally with Ollama and Magnitude, the laptop used for them, and separate AI coding assistants. This is a setup and model-inventory project, not a fine-tuning or performance-optimization claim.
+A small, honest record of running open-source language models locally with Ollama and Magnitude, the laptop used for them, separate AI coding assistants, and how Antigravity CLI is used to produce and upload videos. This is a setup, inventory, and workflow project, not a fine-tuning or performance-optimization claim.
 
 ## Laptop hardware
 
@@ -91,7 +91,7 @@ These are separate from the locally installed Ollama models:
 | **GitHub Copilot CLI** | Used to inspect the local inventory and help write this README. This CLI session uses Auto mode, which selects the underlying model dynamically; a specific model ID is not pinned here. |
 | **Claude Code** | Installed, version `2.1.353`. Uses an API from `freeai.com` (per user note). Local `~/.claude/settings.json` sets `ANTHROPIC_BASE_URL` to `http://127.0.0.1:3080` with default Opus/Sonnet/Haiku model `auto/coding:free`. |
 | **OpenCode** | Installed, version `1.19.6`. Uses the Ollama API (per user note; `~/.config/opencode/opencode.jsonc` currently only contains `$schema`). |
-| **Antigravity CLI (`agy`)** | Installed, version `1.6.1`. Used to re-check the local inventory and update this README. Active model in this session: **Gemini Helium (High)**. |
+| **Antigravity CLI (`agy`)** | Installed, version `1.6.1`. Used to re-check the local inventory, update this README, and run local video creation and publishing workflows via custom skills (see below). Active model in this session: **Gemini Helium (High)**. |
 
 These assistants are not counted as locally installed models. Except where noted above, their exact active model/provider configuration should not be inferred from the tool names or versions.
 
@@ -99,6 +99,71 @@ These assistants are not counted as locally installed models. Except where noted
 
 - **Hermes Agent** — previously used with the Ollama API (per user note; not found on `PATH` or standard user directories on 2026-12-20).
 
+## Video creation and publishing workflow
+
+Antigravity CLI (`agy`) is also used with four local skills under `~/.gemini/config/skills/` to turn scripts into narrated Tamil tech videos (with English subtitles) and upload them to YouTube (`@mihashim4`) and Instagram Reels directly from this laptop.
+
+### Installed media and upload stack
+
+Versions checked on 2026-12-21:
+
+| Component | Version / notes |
+| --- | --- |
+| FFmpeg (`ffmpeg` / `ffprobe`) | `9.1-full_build` (Gyan build; supports `libx264` and NVIDIA `h264_nvenc`) |
+| Python | `3.12.10` |
+| `moviepy` / `pillow` | `2.2.1` / `11.3.0` |
+| `edge-tts` | `7.4.2` (cloud neural TTS + SRT fallback) |
+| `faster-whisper` | `1.2.1` (local Whisper STT + SRT captions) |
+| `google-api-python-client` / `google-auth-oauthlib` | `2.204.1` / `1.6.0` (YouTube Data API v3) |
+| `requests` | `2.34.2` (Meta Graph API resumable Reels upload) |
+| `IndicF5` (`ai4bharat/IndicF5`) | Local Tamil voice cloning, configured in an isolated venv (`~/.venvs/indicf5`, CUDA + `Vocos` + `DiT` via `safetensors`, per local skill notes) |
+
+### Pipeline overview
+
+```mermaid
+flowchart LR
+    A["Script (scenes.json): Tamil narration + English SRT"] --> B["Voiceover: IndicF5 (local GPU) or edge-tts"]
+    B --> C["Render and assemble: FFmpeg / MoviePy / Pillow"]
+    C --> D["Verify: ffprobe + frame check"]
+    D --> E["YouTube Data API v3: upload_youtube.py (private first)"]
+    D --> F["Meta Instagram Graph API: upload_reel.py (resumable 9:16)"]
+```
+
+### Local skills used
+
+1. **`voice-tts-stt`**
+   - **Local Tamil voiceover (`generate_indicf5.py` / `generate_indicf5_batch.py`)**: Synthesizes narration in a local reference voice using `ai4bharat/IndicF5`. Because `IndicF5` skips raw ASCII digits (`0-9`) and Latin letters (`A-Z`) inside Tamil text, numbers and tech abbreviations are written phonetically in Tamil script (for example, `5060` → `ஃபிஃப்டி சிக்ஸ்டி`, `8 GB` → `எயிட் ஜிபி`).
+   - **Cloud TTS + captions (`tts_edge.py`)**: Fast alternative via `edge-tts` that generates both MP3 audio and timed `.srt` subtitles.
+   - **Transcription (`stt_whisper.py`)**: Local `faster-whisper` speech-to-text exporting `.txt`, `.srt`, and timestamped `.json`.
+
+2. **`video-studio`**
+   - Edits, trims, joins, normalizes audio (`loudnorm=I=-14:TP=-1.5:LRA=11` for YouTube), burns in SRT subtitles, extracts thumbnails, and encodes MP4 outputs (`1920x1080` landscape for YouTube, `1080x1920` vertical for Shorts/Reels, H.264 `yuv420p` + AAC + `-movflags +faststart`).
+   - Uses `h264_nvenc` on the RTX 5060 when speed matters, or `libx264` for wide compatibility, and verifies every output with `ffprobe` (duration, resolution, pixel format, audio stream).
+   - Includes `make_video.py` for quick image + audio + SRT assembly, while tutorials and Shorts prefer dynamic visuals / animated terminal captures with `xfade` transitions over static slides.
+
+3. **`youtube-auto-publisher`**
+   - Uploads videos via the official **YouTube Data API v3** (`upload_youtube.py`) using a Desktop OAuth 2.0 client and resumable 8 MB upload chunks, attaching title, description, tags, category ID, optional thumbnail, and optional `--publish-at` scheduling.
+   - Defaults to `--privacy private` so every upload can be reviewed in YouTube Studio before switching to `unlisted` or `public`.
+   - OAuth credentials live locally at `~/.config/youtube-uploader/client_secrets.json` and `token.json` (never committed to Git).
+
+4. **`instagram-auto-publisher`**
+   - Cross-posts local `9:16` MP4 Reels directly to an Instagram Professional account via Meta's official **resumable upload flow** (`upload_reel.py`: `upload_type=resumable` → `rupload.facebook.com`, Graph API `v21.0` default) — no public MP4 URL or cloud bucket is required.
+   - Supports `--dry-run` validation before posting and pulls per-Reel metrics (`reach`, `likes`, `comments`, `shares`, `saved`, `ig_reels_avg_watch_time`, `ig_reels_video_view_total_time`) via `ig_insights.py`.
+   - Because Meta's Graph API publishes immediately (no native `publishAt` parameter), scheduled posts are triggered externally via Windows Task Scheduler or Antigravity's `/schedule`.
+   - Credentials live locally at `~/.config/instagram-uploader/config.json` (never committed to Git).
+
+### Example local projects produced
+
+Folder summary checked on 2026-12-21 (media files and scripts stay local and are not committed here):
+
+- `LocalLLMLab_Sample/` — sample renders testing cloned Tamil voiceover and spoken-number fixes.
+- `GitHubSeries/` — 3 episodes (`ep01`–`ep03`) covering free/open-source GitHub tools, AI coding stacks, and repos, with paired English `.srt` captions and thumbnails.
+- `Remakes/` — 5 short/explainer remakes (`remake01`–`remake05`) covering quantization, RAM vs. VRAM, external HDDs, offline AI, and running large models on 8 GB VRAM.
+
+### Credentials and privacy
+
+No API keys, OAuth secrets (`client_secrets.json`, `token.json`), Meta access tokens (`config.json`), Hugging Face tokens, reference voice recordings, or rendered MP4 files are stored in this repository.
+
 ## Scope
 
-This repository documents the local setup, hardware, and commands for trying the listed models. It does not claim model training, fine-tuning, custom optimization, or measured inference performance.
+This repository documents the local setup, hardware, model run commands, and the Antigravity video creation and upload workflow. It does not claim model training, fine-tuning, custom optimization, or measured inference performance.
